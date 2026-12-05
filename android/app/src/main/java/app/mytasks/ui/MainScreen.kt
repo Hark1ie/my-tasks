@@ -94,6 +94,7 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -431,6 +432,15 @@ fun MainScreen(
         ) { inner ->
             Box(Modifier.padding(inner).fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
+                val syncProblems by app.mytasks.data.SyncStatus.problems.collectAsState()
+                syncProblems.values.firstOrNull()?.let { problem ->
+                    Text(
+                        "Not syncing: $problem",
+                        color = Color.Black,
+                        fontSize = 13.sp,
+                        modifier = Modifier.fillMaxWidth().background(Color(0xFFFEC656)).padding(horizontal = 16.dp, vertical = 6.dp),
+                    )
+                }
                 if (list == null || subs.isEmpty()) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         if (!ready) CircularProgressIndicator(color = colors.accent)

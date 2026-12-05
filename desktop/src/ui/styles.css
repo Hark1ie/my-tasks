@@ -196,3 +196,6 @@ body.widget-body { background: transparent; }
 .w-toggle { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0; text-align: left; font-size: 14px; color: inherit; }
 .w-toggle small { color: var(--text2); }
 .w-toggle:disabled { opacity: .4; }
+
+.sync-problem { background: #fec656; color: #000; font-size: 13px; padding: 6px 16px; }
+.sync-problem.small { font-size: 11px; padding: 2px 10px; }

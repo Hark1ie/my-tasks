@@ -8,6 +8,7 @@ import { type SubList, type SubTask, type Task, PRIORITY_COLORS, ReminderMode, h
 import { settings as model } from "../data/settings";
 import type { State, Store } from "../data/store";
 import { isTauri } from "../session";
+import { syncStatus } from "../data/syncStatus";
 import { Modal, Radio } from "./Dialogs";
 import { Icon, P } from "./icons";
 import { css, formatDate, formatTime } from "./format";
@@ -61,6 +62,7 @@ export function Widget({ store }: { store: Store | null }) {
   const s = useSyncExternalStore(model.subscribe, model.get);
   const empty = useMemo<State>(() => ({ lists: [], subLists: [], tasks: [], subTasks: [], ready: false, cloudSettings: null }), []);
   const state = useSyncExternalStore(store ? store.subscribe : () => () => {}, store ? store.getState : () => empty);
+  const syncProblem = Object.values(useSyncExternalStore(syncStatus.subscribe, syncStatus.get))[0];
   const [o, setO] = useState(loadOptions);
   const [dialog, setDialog] = useState<null | "change" | "settings" | "font">(null);
 
@@ -126,6 +128,7 @@ export function Widget({ store }: { store: Store | null }) {
         <button className="w-icon" title="Widget settings" onMouseDown={(e) => e.stopPropagation()} onClick={() => setDialog("settings")}><Icon d={P.settings} color={pal.icon} size={22} /></button>
       </div>
 
+      {syncProblem && <div className="sync-problem small" title={syncProblem}>Not syncing</div>}
       <div className="w-list">
         {!store && <div className="w-empty" style={{ color: pal.secondary }}>Open My Tasks and sign in</div>}
         {store && rows.length === 0 && <div className="w-empty" style={{ color: pal.secondary }}>{state.ready ? "No tasks" : "Loading…"}</div>}

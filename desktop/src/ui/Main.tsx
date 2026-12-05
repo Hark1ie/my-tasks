@@ -26,6 +26,7 @@ import { SettingsScreen } from "./SettingsScreen";
 import { TaskScreen } from "./TaskScreen";
 import type { OpenRequest } from "./Widget";
 import { isTauri } from "../session";
+import { syncStatus } from "../data/syncStatus";
 import { Icon, P } from "./icons";
 import { css, durationText, formatDate, formatTime } from "./format";
 
@@ -111,6 +112,7 @@ function Row({ task, index, subs, s, canDrag, onToggle, onOpen, onDelete, onTogg
 export function Main({ store, account, onSignOut }: { store: Store; account: string | null; onSignOut: (() => void) | null }) {
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const s = useSyncExternalStore(model.subscribe, model.get);
+  const syncProblem = Object.values(useSyncExternalStore(syncStatus.subscribe, syncStatus.get))[0];
   const { lists, subLists, tasks, subTasks, ready } = state;
 
   const [listId, setListId] = useState<string | null>(() => s.defaultList || localStorage.getItem("mytasks.lastList"));
@@ -282,6 +284,7 @@ export function Main({ store, account, onSignOut }: { store: Store; account: str
           <button className="icon-btn" onClick={shareList} title="Share List (copies it)"><Icon d={P.share} /></button>
           <button className="icon-btn" onClick={() => setMenu(true)} title="More options"><Icon d={P.more} /></button>
         </div>
+        {syncProblem && <div className="sync-problem">Not syncing: {syncProblem}</div>}
 
         {!list || subs.length === 0 ? (
           <div className="empty">{ready ? "" : "Loading your tasks…"}</div>
