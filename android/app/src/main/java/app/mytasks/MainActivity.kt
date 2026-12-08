@@ -44,7 +44,34 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         // Starting it while the app is on screen is always allowed.
-        (application as App).startBackgroundSync()
+        val app = application as App
+        app.startBackgroundSync()
+        // Fresh connection every time the app is opened, so it never shows tasks
+        // from a connection that silently died while it was in the background.
+        app.reconnect()
+        askToRunInBackground(app)
+    }
+
+    /**
+     * Phones (OnePlus especially) stop background apps to save battery, which
+     * stops sync and widget updates. Asks Android once to let My Tasks keep
+     * running, with the system's own "Let app always run in background?" dialog.
+     */
+    private fun askToRunInBackground(app: App) {
+        if (app.session.value !is Session.SignedIn) return
+        val power = getSystemService(android.os.PowerManager::class.java) ?: return
+        if (power.isIgnoringBatteryOptimizations(packageName)) return
+        val sp = getSharedPreferences("app", MODE_PRIVATE)
+        if (sp.getBoolean("askedBattery", false)) return
+        sp.edit().putBoolean("askedBattery", true).apply()
+        try {
+            startActivity(
+                Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                    .setData(android.net.Uri.parse("package:$packageName")),
+            )
+        } catch (_: Exception) {
+            // No such screen on this phone; nothing else to do.
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

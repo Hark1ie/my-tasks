@@ -12,7 +12,8 @@ import {
   initializeFirestore,
   onSnapshot,
   persistentLocalCache,
-  persistentMultipleTabManager,
+  memoryLocalCache,
+  persistentSingleTabManager,
   disableNetwork,
   enableNetwork,
   setDoc,
@@ -24,8 +25,15 @@ let db: Firestore | null = null;
 
 export function firestore(app: FirebaseApp): Firestore {
   if (!db) {
+    // Each window keeps its own connection to the server. The main window keeps
+    // the offline copy on disk; the widget keeps it in memory. Sharing one disk
+    // copy between windows made the widget depend on the (often hidden) main
+    // window passing changes along, which stalled sync.
+    const isWidget = new URLSearchParams(location.search).has("widget");
     db = initializeFirestore(app, {
-      localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+      localCache: isWidget
+        ? memoryLocalCache()
+        : persistentLocalCache({ tabManager: persistentSingleTabManager({ forceOwnership: true }) }),
     });
   }
   return db;
@@ -33,7 +41,7 @@ export function firestore(app: FirebaseApp): Firestore {
 
 export class FirestoreBackend implements Backend {
   private unsubs = new Map<string, Unsubscribe>();
-  private timers = new Set<number>();
+  private timers = new Set<ReturnType<typeof setTimeout>>();
   private stopped = false;
   private readonly reconnect = () => void this.kick();
 
@@ -47,9 +55,11 @@ export class FirestoreBackend implements Backend {
     for (const name of Object.values(Collections)) this.listen(name, onSnapshotFn, 0);
     // After the PC wakes up or gets its connection back, reconnect at once
     // instead of waiting for the old connection to time out.
-    window.addEventListener("online", this.reconnect);
-    window.addEventListener("focus", this.reconnect);
-    document.addEventListener("visibilitychange", this.reconnect);
+    if (typeof window !== "undefined") {
+      window.addEventListener("online", this.reconnect);
+      window.addEventListener("focus", this.reconnect);
+      document.addEventListener("visibilitychange", this.reconnect);
+    }
   }
 
   /**
@@ -75,7 +85,7 @@ export class FirestoreBackend implements Backend {
           syncStatus.report(name, err);
           this.unsubs.delete(name);
           const wait = Math.min(5000 * 2 ** Math.min(attempt, 6), 300000);
-          const t = window.setTimeout(() => {
+          const t = setTimeout(() => {
             this.timers.delete(t);
             if (!this.stopped) this.listen(name, onSnapshotFn, attempt + 1);
           }, wait);
@@ -87,7 +97,7 @@ export class FirestoreBackend implements Backend {
 
   private kicking = false;
   private async kick() {
-    if (this.stopped || this.kicking || document.visibilityState === "hidden") return;
+    if (this.stopped || this.kicking || (typeof document !== "undefined" && document.visibilityState === "hidden")) return;
     this.kicking = true;
     try {
       await disableNetwork(this.db);
@@ -113,13 +123,15 @@ export class FirestoreBackend implements Backend {
 
   stop() {
     this.stopped = true;
-    this.timers.forEach((t) => window.clearTimeout(t));
+    this.timers.forEach((t) => clearTimeout(t));
     this.timers.clear();
     this.unsubs.forEach((u) => u());
     this.unsubs.clear();
-    window.removeEventListener("online", this.reconnect);
-    window.removeEventListener("focus", this.reconnect);
-    document.removeEventListener("visibilitychange", this.reconnect);
+    if (typeof window !== "undefined") {
+      window.removeEventListener("online", this.reconnect);
+      window.removeEventListener("focus", this.reconnect);
+      document.removeEventListener("visibilitychange", this.reconnect);
+    }
     syncStatus.clearAll();
   }
 }

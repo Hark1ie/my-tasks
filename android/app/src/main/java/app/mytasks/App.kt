@@ -167,6 +167,18 @@ class App : Application() {
         if (session.value is Session.SignedIn) SyncService.update(this, prefs.state.value[Keys.alwaysOnSync])
     }
 
+    private var lastReconnect = 0L
+
+    /** Drops and reopens the connection to the server (at most every 30 s). */
+    fun reconnect() {
+        if (session.value !is Session.SignedIn) return
+        val now = System.currentTimeMillis()
+        if (now - lastReconnect < 30_000) return
+        lastReconnect = now
+        val db = com.google.firebase.firestore.FirebaseFirestore.getInstance()
+        db.disableNetwork().addOnCompleteListener { db.enableNetwork() }
+    }
+
     /** Waits until the signed-in data has loaded, for [timeoutMs] at most. */
     suspend fun awaitReady(timeoutMs: Long) {
         withTimeoutOrNull(timeoutMs) {

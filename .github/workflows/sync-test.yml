@@ -1,0 +1,28 @@
+name: Sync test
+
+on:
+  push:
+    branches: [main]
+    paths: ["desktop/src/data/**", "desktop/test/**", "core/**", "firebase/**", ".github/workflows/sync-test.yml"]
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install
+        working-directory: desktop
+        run: npm ci
+      - name: Two devices syncing through the emulators, with the real security rules
+        working-directory: firebase
+        run: npx -y firebase-tools@14 emulators:exec --only firestore,auth --project my-tasks-32155 "cd ../desktop && npx vitest run test/sync.e2e.test.ts"
