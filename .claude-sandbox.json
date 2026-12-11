@@ -1,0 +1,46 @@
+{
+  "about": "Checks Claude runs on this repo in its cloud sandbox (see the project-sandbox skill). 'ci' checks run on GitHub Actions via .github/workflows/claude-sandbox.yml when Claude pushes a claude/* branch.",
+  "checks": [
+    {
+      "name": "core: typecheck + tests",
+      "cwd": "core",
+      "run": ["npm ci --no-audit --no-fund", "npm run typecheck", "npm test"],
+      "timeout": 600
+    },
+    {
+      "name": "desktop: typecheck + web build",
+      "cwd": "desktop",
+      "run": ["npm ci --no-audit --no-fund", "npm run build"],
+      "timeout": 600
+    },
+    {
+      "name": "desktop: screenshots (demo data)",
+      "cwd": "desktop",
+      "screens": {
+        "serve": "npx vite preview --host 127.0.0.1 --port 4173 --strictPort",
+        "port": 4173,
+        "viewport": [1280, 800],
+        "pages": {
+          "main": "/?demo",
+          "widget": "/?demo&widget"
+        },
+        "sizes": { "widget": [380, 560] }
+      }
+    },
+    {
+      "name": "android: unit tests + debug APK",
+      "where": "ci",
+      "why": "Gradle and the Android SDK download from hosts the cloud workspace can't reach"
+    },
+    {
+      "name": "sync: two devices through Firebase emulators",
+      "where": "ci",
+      "why": "Firebase emulator downloads are blocked in the cloud workspace"
+    },
+    {
+      "name": "windows: Tauri app compiles",
+      "where": "ci",
+      "why": "Needs a Windows machine; uses GitHub's, not yours"
+    }
+  ]
+}
