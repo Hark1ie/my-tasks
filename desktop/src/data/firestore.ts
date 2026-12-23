@@ -52,6 +52,7 @@ export class FirestoreBackend implements Backend {
 
   start(onSnapshotFn: (c: string, d: Map<string, Doc>, fromServer: boolean) => void) {
     this.stopped = false;
+    syncStatus.started();
     for (const name of Object.values(Collections)) this.listen(name, onSnapshotFn, 0);
     // After the PC wakes up or gets its connection back, reconnect at once
     // instead of waiting for the old connection to time out.
@@ -77,7 +78,10 @@ export class FirestoreBackend implements Backend {
         (snap) => {
           const docs = new Map<string, Doc>();
           snap.forEach((d) => docs.set(d.id, d.data() as Doc));
-          if (!snap.metadata.fromCache) syncStatus.clear(name);
+          if (!snap.metadata.fromCache) {
+            syncStatus.clear(name);
+            syncStatus.heardFromServer();
+          }
           onSnapshotFn(name, docs, !snap.metadata.fromCache);
         },
         (err) => {
@@ -112,9 +116,16 @@ export class FirestoreBackend implements Backend {
   put(name: string, id: string, data: Doc) {
     // If the server already has a newer edit, the security rules reject this
     // write and Firestore restores the newer copy here.
+    const key = `${name}/${id}/${Math.random()}`;
+    syncStatus.writeStarted(key);
     setDoc(doc(this.db, "users", this.uid, name, id), data).then(
-      () => syncStatus.clear("write"),
+      () => {
+        syncStatus.writeDone(key);
+        syncStatus.clear("write");
+        syncStatus.heardFromServer();
+      },
       (err) => {
+        syncStatus.writeDone(key);
         console.warn("Write rejected", name, id, err);
         syncStatus.report("write", err);
       },

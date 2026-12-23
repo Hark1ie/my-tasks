@@ -433,7 +433,17 @@ fun MainScreen(
             Box(Modifier.padding(inner).fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
                 val syncProblems by app.mytasks.data.SyncStatus.problems.collectAsState()
-                syncProblems.values.firstOrNull()?.let { problem ->
+                val pendingWrites by app.mytasks.data.SyncStatus.pending.collectAsState()
+                val lastServer by app.mytasks.data.SyncStatus.lastServer.collectAsState()
+                var clock by remember { mutableStateOf(System.currentTimeMillis()) }
+                LaunchedEffect(Unit) {
+                    while (true) {
+                        kotlinx.coroutines.delay(5_000)
+                        clock = System.currentTimeMillis()
+                    }
+                }
+                val offline = remember(pendingWrites, lastServer, clock) { app.mytasks.data.SyncStatus.offlineWarning(clock) }
+                (syncProblems.values.firstOrNull() ?: offline)?.let { problem ->
                     Text(
                         "Not syncing: $problem",
                         color = Color.Black,

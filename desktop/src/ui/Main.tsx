@@ -112,7 +112,13 @@ function Row({ task, index, subs, s, canDrag, onToggle, onOpen, onDelete, onTogg
 export function Main({ store, account, onSignOut }: { store: Store; account: string | null; onSignOut: (() => void) | null }) {
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const s = useSyncExternalStore(model.subscribe, model.get);
-  const syncProblem = Object.values(useSyncExternalStore(syncStatus.subscribe, syncStatus.get))[0];
+  const sync = useSyncExternalStore(syncStatus.subscribe, syncStatus.full);
+  const [clock, setClock] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setClock(Date.now()), 5000);
+    return () => clearInterval(t);
+  }, []);
+  const syncProblem = Object.values(sync.problems)[0] ?? syncStatus.offlineWarning(clock);
   const { lists, subLists, tasks, subTasks, ready } = state;
 
   const [listId, setListId] = useState<string | null>(() => s.defaultList || localStorage.getItem("mytasks.lastList"));

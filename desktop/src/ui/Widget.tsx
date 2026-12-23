@@ -62,7 +62,13 @@ export function Widget({ store }: { store: Store | null }) {
   const s = useSyncExternalStore(model.subscribe, model.get);
   const empty = useMemo<State>(() => ({ lists: [], subLists: [], tasks: [], subTasks: [], ready: false, cloudSettings: null }), []);
   const state = useSyncExternalStore(store ? store.subscribe : () => () => {}, store ? store.getState : () => empty);
-  const syncProblem = Object.values(useSyncExternalStore(syncStatus.subscribe, syncStatus.get))[0];
+  const sync = useSyncExternalStore(syncStatus.subscribe, syncStatus.full);
+  const [clock, setClock] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setClock(Date.now()), 5000);
+    return () => clearInterval(t);
+  }, []);
+  const syncProblem = Object.values(sync.problems)[0] ?? syncStatus.offlineWarning(clock);
   const [o, setO] = useState(loadOptions);
   const [dialog, setDialog] = useState<null | "change" | "settings" | "font">(null);
 

@@ -21,6 +21,7 @@ class FirestoreBackend(private val db: FirebaseFirestore, private val uid: Strin
 
     override fun start(onSnapshot: (String, Map<String, Map<String, Any?>>, Boolean) -> Unit) {
         stopped = false
+        SyncStatus.startedAt = System.currentTimeMillis()
         for (name in Collections.ALL) listen(name, onSnapshot, 0)
     }
 
@@ -44,7 +45,10 @@ class FirestoreBackend(private val db: FirebaseFirestore, private val uid: Strin
             val docs = HashMap<String, Map<String, Any?>>()
             for (doc in snapshot.documents) doc.data?.let { docs[doc.id] = it }
             val fromServer = !snapshot.metadata.isFromCache
-            if (fromServer) SyncStatus.clear(name)
+            if (fromServer) {
+                SyncStatus.clear(name)
+                SyncStatus.heardFromServer()
+            }
             onSnapshot(name, docs, fromServer)
         }
     }
@@ -52,8 +56,14 @@ class FirestoreBackend(private val db: FirebaseFirestore, private val uid: Strin
     override fun put(collection: String, id: String, data: Map<String, Any?>) {
         // If the server already has a newer edit, the security rules reject this
         // write and Firestore restores the newer copy locally.
+        val key = "$collection/$id/${System.nanoTime()}"
+        SyncStatus.writeStarted(key)
         collection(collection).document(id).set(data)
-            .addOnSuccessListener { SyncStatus.clear("write") }
+            .addOnCompleteListener { SyncStatus.writeDone(key) }
+            .addOnSuccessListener {
+                SyncStatus.clear("write")
+                SyncStatus.heardFromServer()
+            }
             .addOnFailureListener { e ->
                 Log.w("MyTasks", "Write to $collection/$id failed", e)
                 SyncStatus.report("write", e)

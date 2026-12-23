@@ -1,6 +1,10 @@
 import { type ReactNode, useEffect, useState } from "react";
 import type { Settings, TaskList } from "@core";
 import { settings as model } from "../data/settings";
+import { syncStatus } from "../data/syncStatus";
+import { useSyncExternalStore } from "react";
+import { getAuth } from "firebase/auth";
+import { getApps } from "firebase/app";
 import { ChoiceDialog, TextDialog } from "./Dialogs";
 import { Check } from "./TaskScreen";
 import { Icon, P } from "./icons";
@@ -26,6 +30,8 @@ export function SettingsScreen({ s, lists, account, onSignOut, onClose }: {
     return () => window.removeEventListener("keydown", key);
   });
 
+  const sync = useSyncExternalStore(syncStatus.subscribe, syncStatus.full);
+  const uid = getApps().length ? getAuth().currentUser?.uid : undefined;
   const Row = ({ title, summary, onClick, disabled, children }: { title: string; summary?: string; onClick?: () => void; disabled?: boolean; children?: ReactNode }) => (
     <div className={"setting" + (onClick && !disabled ? " clickable" : "") + (disabled ? " disabled" : "")} onClick={disabled ? undefined : onClick}>
       <div className="grow"><div className="t">{title}</div>{summary && <div className="s">{summary}</div>}</div>
@@ -54,7 +60,10 @@ export function SettingsScreen({ s, lists, account, onSignOut, onClose }: {
       <div className="scroll"><div className="inner">
         <Cat>Sync</Cat>
         <Row title="Account" summary={account ?? "Not signed in (demo)"} />
-        <Row title="Last sync" summary="Changes sync live while My Tasks is open" />
+        <Row title="Last sync" summary={
+          (sync.lastServer ? `Last heard from the server: ${new Date(sync.lastServer).toLocaleString("en-IN")}` : "Not reached the server since the app started") +
+          ` · Waiting to send: ${Object.keys(sync.pending).length}` + (uid ? ` · Account ID: ${uid.slice(0, 8)}` : "")
+        } />
         {onSignOut && <Row title="Sign out" summary="Your tasks stay in the cloud" onClick={onSignOut} />}
 
         <Cat>Application Settings</Cat>

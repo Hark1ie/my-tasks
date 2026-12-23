@@ -1,5 +1,6 @@
 package app.mytasks.ui
 
+import androidx.compose.runtime.collectAsState
 import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
@@ -136,7 +137,18 @@ fun SettingsScreen(
                 "Always-on sync",
                 "Keep syncing while My Tasks is closed, so widgets and reminders update within seconds. Shows a small notification you can swipe away",
             )
-            SettingRow("Last sync", "Changes sync live while the app is open")
+            val lastServer by app.mytasks.data.SyncStatus.lastServer.collectAsState()
+            val pendingWrites by app.mytasks.data.SyncStatus.pending.collectAsState()
+            val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+            SettingRow(
+                "Last sync",
+                buildString {
+                    append(if (lastServer == 0L) "Not reached the server since the app started" else "Last heard from the server: " +
+                        java.text.SimpleDateFormat("d MMM, h:mm:ss a", java.util.Locale.ENGLISH).format(java.util.Date(lastServer)))
+                    append("\nWaiting to send: ${pendingWrites.size}")
+                    if (uid != null) append("\nAccount ID: ${uid.take(8)}")
+                },
+            )
             if (onSignOut != null) SettingRow("Sign out", "Your tasks stay in the cloud", onClick = onSignOut)
             SettingRow("Delete account", "Permanently deletes your account and all data in the cloud", onClick = later)
 
